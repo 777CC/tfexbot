@@ -151,6 +151,48 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_dashboard(args: argparse.Namespace) -> int:
+    from .web import BotController, WebServer, build_controller_from_csv
+
+    params = _parse_kv(args.param or [])
+    risk_params = _parse_kv(args.risk_param or [])
+
+    ctrl = build_controller_from_csv(
+        args.data,
+        symbol=args.symbol,
+        starting_cash=args.cash,
+        contract_multiplier=args.multiplier,
+        commission=args.commission,
+        tick_interval=args.tick,
+        strategy_name=args.strategy,
+        strategy_params=params,
+        risk_name=args.risk,
+        risk_params=risk_params,
+        max_dd_pct=args.max_dd,
+    )
+    if args.script:
+        ctrl.update_config(custom_script=args.script, strategy_params=params)
+    if args.autostart:
+        ctrl.start()
+
+    server = WebServer(
+        controller=ctrl,
+        host=args.host,
+        port=args.port,
+        admin_token=args.admin_token or "",
+    )
+    print(f"tfexbot dashboard -> http://{args.host}:{args.port}")
+    if not args.admin_token:
+        print("WARNING: --admin-token not set; admin endpoints are unprotected")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nshutting down...")
+        ctrl.stop()
+        server.shutdown()
+    return 0
+
+
 def cmd_indicators(args: argparse.Namespace) -> int:
     from .indicators import atr, ema, rsi, sma
 
@@ -210,6 +252,23 @@ def build_parser() -> argparse.ArgumentParser:
     ind.add_argument("--data", required=True)
     ind.add_argument("--symbol", default="S50")
     ind.set_defaults(func=cmd_indicators)
+
+    dash = sub.add_parser(
+        "dashboard",
+        parents=[common_strategy],
+        help="serve the web dashboard + admin panel",
+    )
+    dash.add_argument("--data", required=True, help="CSV bars replayed as a live stream")
+    dash.add_argument("--host", default="127.0.0.1")
+    dash.add_argument("--port", type=int, default=8080)
+    dash.add_argument("--admin-token", default="",
+                      help="bearer token required for admin POSTs")
+    dash.add_argument("--tick", type=float, default=0.25,
+                      help="seconds between bars in the replay")
+    dash.add_argument("--max-dd", type=float, default=0.3)
+    dash.add_argument("--autostart", action="store_true",
+                      help="start the bot immediately on boot")
+    dash.set_defaults(func=cmd_dashboard)
     return p
 
 

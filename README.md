@@ -14,7 +14,11 @@ Quantitative trading bot and toolkit for **SET:TFEX** (Thailand Futures Exchange
   in backtest — swap `PaperBroker` for a real TFEX broker and go
 - **Custom strategies via script**: drop a Python file defining `on_bar(...)`
   or a `Strategy` subclass, load it from the CLI or from code
-- **CLI tool**: `python -m tfexbot backtest|run|indicators`
+- **Web dashboard + admin panel**: live equity curve, open position, trade
+  log, signal feed, plus a token-protected admin panel to start/stop the
+  bot, swap strategies, tune params, and emergency-flatten — all served from
+  a zero-dependency stdlib HTTP server
+- **CLI tool**: `python -m tfexbot backtest|run|indicators|dashboard`
 
 ## Install
 
@@ -69,6 +73,53 @@ python -m tfexbot backtest \
 ```bash
 python -m tfexbot indicators --data examples/sample_data.csv --symbol S50
 ```
+
+### Web dashboard + admin panel
+
+```bash
+python -m tfexbot dashboard \
+    --data examples/sample_data.csv \
+    --symbol S50 \
+    --strategy donchian -p entry=20 -p exit=10 \
+    --risk vol_target -r target_daily_pct=0.01 \
+    --multiplier 200 \
+    --tick 0.25 \
+    --autostart \
+    --admin-token CHANGE_ME \
+    --port 8080
+```
+
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Tabs:
+
+- **Dashboard** — live equity/P&L/return/position cards, SVG equity curve,
+  last signal, progress through the replay
+- **Trades** — full trade history with entry/exit prices, P&L colouring,
+  open/close reasons
+- **Signals** — every signal the strategy produced (including unfilled ones)
+- **Admin** — token-protected. Start / Stop / Reset / Flatten buttons,
+  strategy picker, JSON param editor, custom-script path, risk module,
+  max-drawdown guard, tick interval. "Apply" hot-swaps config and resets
+  the bot to bar 0 so you can A/B configs quickly.
+
+Admin POSTs require `X-Admin-Token: <token>` matching `--admin-token`.
+Paste the token into the Admin tab in the UI and it's stored in
+`localStorage`. If you start without `--admin-token`, admin endpoints are
+unprotected (dev mode — do NOT expose to the network).
+
+#### REST API (read-only endpoints are unauthenticated)
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET    | `/api/status` | bot state, equity, position, last signal |
+| GET    | `/api/equity` | equity curve (downsampled) |
+| GET    | `/api/trades` | recent trades |
+| GET    | `/api/signals` | recent signal log |
+| GET    | `/api/config` | current + available strategies/risk |
+| POST   | `/api/start` | start the bot |
+| POST   | `/api/stop` | stop the bot |
+| POST   | `/api/reset` | rewind to bar 0 and rebuild |
+| POST   | `/api/flatten` | close open position |
+| POST   | `/api/config` | update strategy / risk / params (triggers reset) |
 
 ### Dry-run the live automation loop
 
@@ -169,6 +220,8 @@ tfexbot/
 ├── backtest.py    event-driven backtester
 ├── bot.py         live automation loop
 ├── script.py      custom-script loader
+├── web.py         web server + BotController
+├── templates.py   embedded HTML/CSS/JS for dashboard
 └── cli.py         argparse CLI
 ```
 

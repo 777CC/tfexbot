@@ -24,6 +24,7 @@ from .backtest import BacktestResult, Backtester
 from .broker import Broker, LiveBrokerStub, Order, PaperBroker, Position
 from .bot import TradingBot
 from .script import load_strategy_script
+from .web import BotController, WebServer, build_controller_from_csv
 
 __all__ = [
     "Bar",
@@ -53,6 +54,9 @@ __all__ = [
     "Position",
     "TradingBot",
     "load_strategy_script",
+    "BotController",
+    "WebServer",
+    "build_controller_from_csv",
 ]
 
 __version__ = "0.1.0"
